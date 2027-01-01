@@ -33,7 +33,8 @@ jobs:
           spctl -a -vv -t exec "/Applications/Text³.app"
       - name: Style and audit
         run: |
-          brew style "$TAP"
+          brew style --cask "$TAP/text3"
+          brew install --quiet shellcheck && shellcheck scripts/update.sh
           brew audit --cask --online "$TAP/text3"
       - name: Newest version is found
         run: brew livecheck --cask "$TAP/text3"

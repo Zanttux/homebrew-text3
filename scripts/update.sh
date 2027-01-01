@@ -11,24 +11,26 @@ new=$(gh api "repos/${repo}/releases?per_page=30" --jq '.[] | select(.draft | no
   echo "no release found" >&2; exit 1
 }
 newest=$(printf '%s\n%s\n' "${have}" "${new}" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
-if [[ "${new}" = "${have}" ]] || [[ "${newest}" = "${have}" ]]
+if [[ "${new}" == "${have}" ]] || [[ "${newest}" == "${have}" ]]
 then
   echo "current: ${have}"; exit 0
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# Each step must pass: "set -e" does not hold inside a command substitution.
 sum()
 {
   local file="text3-${new}-macos-$1.dmg"
-  gh release download "v${new}" -R "${repo}" -p "${file}" -D "${tmp}" >&2
-  gh attestation verify "${tmp}/${file}" -R "${repo}" --source-ref "refs/tags/v${new}" \
-    --signer-workflow "${repo}/.github/workflows/package.yml" >&2
-  shasum -a 256 "${tmp}/${file}" | cut -d' ' -f1
+  gh release download "v${new}" -R "${repo}" -p "${file}" -D "${tmp}" >&2 &&
+    gh attestation verify "${tmp}/${file}" -R "${repo}" --source-ref "refs/tags/v${new}" \
+      --signer-workflow "${repo}/.github/workflows/package.yml" >&2 &&
+    shasum -a 256 "${tmp}/${file}" | cut -d' ' -f1
 }
-arm=$(sum aarch64)
-intel=$(sum x86_64)
-[[ ${arm} =~ ^[0-9a-f]{64}$ && ${intel} =~ ^[0-9a-f]{64}$ ]] || {
-  echo "bad checksum" >&2; exit 1
+arm=$(sum aarch64) || exit 1
+intel=$(sum x86_64) || exit 1
+[[ "${arm}" =~ ^[0-9a-f]{64}$ && "${intel}" =~ ^[0-9a-f]{64}$ ]] || {
+  echo "bad checksum" >&2
+  exit 1
 }
 sed -i.bak -e "s/^  version \".*\"/  version \"${new}\"/" -e "s/arm:   \"[0-9a-f]*\"/arm:   \"${arm}\"/" \
   -e "s/intel: \"[0-9a-f]*\"/intel: \"${intel}\"/" "${cask}"
