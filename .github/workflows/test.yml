@@ -32,11 +32,16 @@ jobs:
           codesign --verify --deep --strict "/Applications/Text³.app"
           spctl -a -vv -t exec "/Applications/Text³.app"
       - name: Style and audit
+        env:
+          # Read only; without it GitHub answers few questions per hour.
+          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
         run: |
           brew style --cask "$TAP/text3"
           brew install --quiet shellcheck && shellcheck scripts/update.sh
           brew audit --cask --online "$TAP/text3"
       - name: Newest version is found
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
         run: brew livecheck --cask "$TAP/text3"
       - name: Uninstall
         run: |
