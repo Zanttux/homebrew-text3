@@ -1,0 +1,43 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  cask:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_ANALYTICS: 1
+      # The tap belongs to this repository and this check.
+      TAP: zanttux/text3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+          persist-credentials: false
+      - name: Put this copy where Homebrew looks for the tap
+        run: |
+          dir="$(brew --repository)/Library/Taps/zanttux"
+          mkdir -p "$dir" && cp -R "$GITHUB_WORKSPACE" "$dir/homebrew-text3"
+      - name: Install with the command users are given
+        run: brew install --cask zanttux/text3/text3
+      - name: The command and the app are there
+        run: |
+          text3 --version
+          codesign --verify --deep --strict "/Applications/Text³.app"
+          spctl -a -vv -t exec "/Applications/Text³.app"
+      - name: Style and audit
+        run: |
+          brew style "$TAP"
+          brew audit --cask --online "$TAP/text3"
+      - name: Newest version is found
+        run: brew livecheck --cask "$TAP/text3"
+      - name: Uninstall
+        run: |
+          brew uninstall --cask text3
+          test ! -e "/Applications/Text³.app"
